@@ -1,0 +1,712 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>InżynierCards</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+</head>
+<body>
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useRef } = React;
+
+    // ─── KaTeX CDN loader ───────────────────────────────────────────────────────
+    const KATEX_CSS = "https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css";
+    const KATEX_JS  = "https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js";
+    const KATEX_AUTO= "https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js";
+
+    function useKaTeX() {
+      const [ready, setReady] = useState(false);
+      useEffect(() => {
+        if (window.renderMathInElement) { setReady(true); return; }
+        const link = document.createElement("link");
+        link.rel = "stylesheet"; link.href = KATEX_CSS;
+        document.head.appendChild(link);
+        const s1 = document.createElement("script"); s1.src = KATEX_JS;
+        s1.onload = () => {
+          const s2 = document.createElement("script"); s2.src = KATEX_AUTO;
+          s2.onload = () => setReady(true);
+          document.head.appendChild(s2);
+        };
+        document.head.appendChild(s1);
+      }, []);
+      return ready;
+    }
+
+    function MathContent({ text, className = "" }) {
+      const ref = useRef(null);
+      const katexReady = useKaTeX();
+      useEffect(() => {
+        if (!katexReady || !ref.current) return;
+        if (window.renderMathInElement) {
+          window.renderMathInElement(ref.current, {
+            delimiters: [
+              { left: "$$", right: "$$", display: true },
+              { left: "$", right: "$", display: false },
+            ],
+            throwOnError: false,
+          });
+        }
+      }, [katexReady, text]);
+      return <div ref={ref} className={className} dangerouslySetInnerHTML={{ __html: text.replace(/\n/g, "<br/>") }} />;
+    }
+
+    // ─── Pre-loaded Engineering Database ────────────────────────────────────────
+    const INITIAL_SLIDERS = [
+      { id: "s1", name: "Moduł Younga stali S235", value: 210, unit: "GPa", min: 50, max: 400, tags: ["#stal", "#materiały"] },
+      { id: "s2", name: "Wytrzymałość na rozciąganie 42CrMo4", value: 1000, unit: "MPa", min: 200, max: 1800, tags: ["#42CrMo4", "#materiały"] },
+      { id: "s3", name: "Stała grawitacji g", value: 9.81, unit: "m/s²", min: 9, max: 11, tags: ["#fizyka", "#stałe"] },
+      { id: "s4", name: "Stała Boltzmanna k_B", value: 1.38e-23, unit: "J/K", min: 1e-23, max: 2e-23, tags: ["#fizyka", "#stałe"] },
+      { id: "s5", name: "Współczynnik Poissona stali", value: 0.3, unit: "-", min: 0.1, max: 0.5, tags: ["#stal", "#materiały"] },
+      { id: "s6", name: "Gęstość stali", value: 7850, unit: "kg/m³", min: 5000, max: 10000, tags: ["#stal", "#materiały"] },
+      { id: "s7", name: "Współczynnik bezpieczeństwa przekładni", value: 1.5, unit: "-", min: 1.0, max: 3.0, tags: ["#przekładnie", "#bezpieczeństwo"] },
+      { id: "s8", name: "Moduł sprężystości stali 42CrMo4", value: 205, unit: "GPa", min: 150, max: 250, tags: ["#42CrMo4", "#materiały"] },
+      { id: "s9", name: "Temperatura topnienia stali", value: 1500, unit: "°C", min: 1200, max: 1800, tags: ["#stal", "#termodynamika"] },
+      { id: "s10", name: "Prędkość dźwięku w powietrzu (20°C)", value: 343, unit: "m/s", min: 200, max: 500, tags: ["#akustyka", "#fizyka"] },
+    ];
+
+    const INITIAL_DECKS = [
+      {
+        id: "d1", name: "Wytrzymałość Materiałów", color: "#3B6D11",
+        cards: [
+          { id: "c1", front: "Prawo Hooke'a", back: "$$\\sigma = E \\cdot \\varepsilon$$\ngdzie $\\sigma$ – naprężenie, $E$ – moduł Younga, $\\varepsilon$ – odkształcenie", tags: ["#wzory", "#wytrzymałość"], due: Date.now(), interval: 1, ease: 2.5, reps: 0 },
+          { id: "c2", front: "Moment gnący – definicja", back: "Moment sił wewnętrznych działających na przekrój, powodujący zginanie belki.\n$$M = F \\cdot d$$", tags: ["#teoria", "#wytrzymałość"], due: Date.now(), interval: 1, ease: 2.5, reps: 0 },
+          { id: "c3", front: "Wskaźnik wytrzymałości na zginanie $W_x$", back: "$$W_x = \\frac{I_x}{y_{max}}$$\nDla prostokąta: $W_x = \\frac{bh^2}{6}$", tags: ["#wzory", "#wytrzymałość"], due: Date.now(), interval: 1, ease: 2.5, reps: 0 },
+        ]
+      },
+      {
+        id: "d2", name: "Termodynamika", color: "#3C3489",
+        cards: [
+          { id: "c4", front: "Pierwsza zasada termodynamiki", back: "$$\\Delta U = Q - W$$\n$\\Delta U$ – zmiana energii wewnętrznej, $Q$ – ciepło, $W$ – praca", tags: ["#termodynamika", "#wzory"], due: Date.now(), interval: 1, ease: 2.5, reps: 0 },
+          { id: "c5", front: "Równanie stanu gazu doskonałego", back: "$$pV = nRT$$\n$p$ – ciśnienie, $V$ – objętość, $n$ – ilość moli, $R = 8{,}314$ J/(mol·K), $T$ – temperatura", tags: ["#termodynamika", "#wzory"], due: Date.now(), interval: 1, ease: 2.5, reps: 0 },
+        ]
+      },
+      {
+        id: "d3", name: "Podstawy Fizyki", color: "#A32D2D",
+        cards: [
+          { id: "c6", front: "Zasada zachowania energii", back: "Całkowita energia układu izolowanego jest stała.\n$$E_k + E_p = \\text{const}$$", tags: ["#fizyka", "#teoria"], due: Date.now(), interval: 1, ease: 2.5, reps: 0 },
+          { id: "c7", front: "Transformata Fouriera", back: "$$\\hat{f}(\\xi) = \\int_{-\\infty}^{\\infty} f(x)\\,e^{-2\\pi i \\xi x}\\,dx$$", tags: ["#matematyka", "#wzory"], due: Date.now(), interval: 1, ease: 2.5, reps: 0 },
+        ]
+      },
+    ];
+
+    // ─── SRS Algorithm (SM-2 variant) ───────────────────────────────────────────
+    function updateSRS(card, quality) {
+      let { interval, ease, reps } = card;
+      if (quality === 0) { interval = 1; reps = 0; }
+      else {
+        ease = Math.max(1.3, ease + [0, -0.15, 0, 0.1][quality]);
+        reps++;
+        if (reps === 1) interval = 1;
+        else if (reps === 2) interval = 6;
+        else interval = Math.round(interval * ease);
+      }
+      const due = Date.now() + interval * 86400000;
+      return { ...card, interval, ease, reps, due };
+    }
+
+    let _uid = Date.now();
+    const uid = () => `id_${_uid++}`;
+
+    // ─── Main App ─────────────────────────────────────────────────────────────────
+    function App() {
+      const [view, setView] = useState("home");
+      const [decks, setDecks] = useState(() => {
+        const saved = localStorage.getItem("inz_decks");
+        return saved ? JSON.parse(saved) : INITIAL_DECKS;
+      });
+      const [sliders, setSliders] = useState(() => {
+        const saved = localStorage.getItem("inz_sliders");
+        return saved ? JSON.parse(saved) : INITIAL_SLIDERS;
+      });
+      const [studyConfig, setStudyConfig] = useState(null);
+      const katexReady = useKaTeX();
+
+      useEffect(() => {
+        localStorage.setItem("inz_decks", JSON.stringify(decks));
+      }, [decks]);
+
+      useEffect(() => {
+        localStorage.setItem("inz_sliders", JSON.stringify(sliders));
+      }, [sliders]);
+
+      const allTags = [...new Set(decks.flatMap(d => d.cards.flatMap(c => c.tags)))].sort();
+
+      function saveCard(deckId, card) {
+        setDecks(ds => ds.map(d => d.id !== deckId ? d : {
+          ...d, cards: card.id && d.cards.find(c => c.id === card.id)
+            ? d.cards.map(c => c.id === card.id ? card : c)
+            : [...d.cards, { ...card, id: uid(), due: Date.now(), interval: 1, ease: 2.5, reps: 0 }]
+        }));
+      }
+
+      function deleteCard(deckId, cardId) {
+        setDecks(ds => ds.map(d => d.id !== deckId ? d : { ...d, cards: d.cards.filter(c => c.id !== cardId) }));
+      }
+
+      function updateCard(deckId, card) {
+        setDecks(ds => ds.map(d => d.id !== deckId ? d : { ...d, cards: d.cards.map(c => c.id === card.id ? card : c) }));
+      }
+
+      function startStudy(config) { setStudyConfig(config); setView("study"); }
+
+      return (
+        <div style={{ minHeight: "100vh", background: "#0d1117", color: "#e6edf3", fontFamily: "'IBM Plex Mono', monospace", paddingBottom: "40px" }}>
+          <style>{`
+            @import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap');
+            * { box-sizing: border-box; margin: 0; padding: 0; }
+            :root { --accent: #58a6ff; --green: #3fb950; --red: #f85149; --yellow: #d29922; --purple: #bc8cff; --border: #30363d; --surface: #161b22; --surface2: #21262d; }
+            button { cursor: pointer; border: none; background: none; color: inherit; font-family: inherit; }
+            input, textarea, select { font-family: inherit; }
+            .tag { display: inline-block; padding: 2px 8px; border-radius: 12px; font-size: 11px; background: #21262d; color: #8b949e; border: 1px solid #30363d; margin: 2px; }
+            .btn { padding: 8px 16px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface2); color: #e6edf3; font-size: 13px; transition: all 0.15s; }
+            .btn:hover { border-color: var(--accent); color: var(--accent); }
+            .btn-primary { background: var(--accent); color: #0d1117; border-color: var(--accent); font-weight: 600; }
+            .btn-primary:hover { background: #79c0ff; color: #0d1117; }
+            .btn-danger { border-color: var(--red); color: var(--red); }
+            .btn-danger:hover { background: #f8514920; }
+            .card-surface { background: #161b22; border: 1px solid #30363d; border-radius: 8px; padding: 16px; }
+            input[type=text], input[type=number], textarea, select { background: #21262d; border: 1px solid #30363d; border-radius: 6px; color: #e6edf3; padding: 8px 12px; width: 100%; font-size: 13px; }
+            input:focus, textarea:focus, select:focus { outline: none; border-color: var(--accent); }
+            textarea { resize: vertical; min-height: 80px; }
+            .nav-item { padding: 8px 14px; border-radius: 6px; font-size: 13px; color: #8b949e; cursor: pointer; transition: all 0.15s; border: 1px solid transparent; }
+            .nav-item:hover, .nav-item.active { color: #58a6ff; border-color: #30363d; background: #21262d; }
+            input[type=range] { -webkit-appearance: none; width: 100%; height: 4px; background: #30363d; border-radius: 2px; outline: none; }
+            input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%; background: #58a6ff; cursor: pointer; }
+          `}</style>
+
+          {/* NAV */}
+          <nav style={{ background: "#161b22", borderBottom: "1px solid #30363d", padding: "12px 24px", display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
+            <span style={{ fontFamily: "'IBM Plex Sans'", fontWeight: 600, fontSize: 16, color: "#58a6ff", marginRight: 16 }}>⚙ InżynierCards</span>
+            {[["home","Zestawy"],["editor","Edytor"],["admin","Import/Export"],["slider_mode","Intuicja Inż."]].map(([v, l]) => (
+              <button key={v} className={`nav-item${view===v?" active":""}`} onClick={() => setView(v)}>{l}</button>
+            ))}
+          </nav>
+
+          <div style={{ maxWidth: 960, margin: "0 auto", padding: "24px 16px" }}>
+            {view === "home" && <HomeView decks={decks} setDecks={setDecks} allTags={allTags} onStudy={startStudy} />}
+            {view === "study" && studyConfig && <StudyView config={studyConfig} decks={decks} updateCard={updateCard} onExit={() => setView("home")} />}
+            {view === "editor" && <EditorView decks={decks} setDecks={setDecks} saveCard={saveCard} deleteCard={deleteCard} />}
+            {view === "admin" && <AdminView decks={decks} setDecks={setDecks} sliders={sliders} setSliders={setSliders} />}
+            {view === "slider_mode" && <SliderModeView sliders={sliders} />}
+          </div>
+        </div>
+      );
+    }
+
+    // ─── Home View ────────────────────────────────────────────────────────────────
+    function HomeView({ decks, setDecks, allTags, onStudy }) {
+      const [selectedDecks, setSelectedDecks] = useState([]);
+      const [selectedTags, setSelectedTags] = useState([]);
+      const [mixMode, setMixMode] = useState(false);
+
+      function toggleDeck(id) {
+        setSelectedDecks(s => s.includes(id) ? s.filter(x => x !== id) : [...s, id]);
+      }
+
+      function startStudy() {
+        let cards = [];
+        const src = mixMode ? decks.filter(d => selectedDecks.includes(d.id)) : decks;
+        src.forEach(d => cards.push(...d.cards.map(c => ({ ...c, deckId: d.id }))));
+        if (selectedTags.length > 0) cards = cards.filter(c => selectedTags.some(t => c.tags.includes(t)));
+        const due = cards.filter(c => c.due <= Date.now() + 86400000);
+        onStudy({ cards: due.length > 0 ? due : cards.slice(0, 10), mixMode });
+      }
+
+      const dueCount = (deck) => deck.cards.filter(c => c.due <= Date.now() + 86400000).length;
+
+      return (
+        <div>
+          <h2 style={{ fontSize: 20, fontWeight: 600, marginBottom: 20, fontFamily: "'IBM Plex Sans'" }}>Zestawy fiszek</h2>
+
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 16, marginBottom: 24 }}>
+            {decks.map(deck => (
+              <div key={deck.id} className="card-surface" style={{
+                borderLeft: `3px solid ${deck.color}`,
+                cursor: "pointer",
+                borderColor: selectedDecks.includes(deck.id) ? "#58a6ff" : undefined,
+                boxShadow: selectedDecks.includes(deck.id) ? "0 0 0 1px #58a6ff" : undefined,
+              }} onClick={() => toggleDeck(deck.id)}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
+                  <div>
+                    <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4, fontFamily: "'IBM Plex Sans'" }}>{deck.name}</div>
+                    <div style={{ fontSize: 12, color: "#8b949e" }}>{deck.cards.length} fiszek</div>
+                  </div>
+                  <div style={{ textAlign: "right" }}>
+                    <div style={{ fontSize: 12, color: "#3fb950", fontWeight: 600 }}>{dueCount(deck)} do powtórki</div>
+                  </div>
+                </div>
+                {selectedDecks.includes(deck.id) && <div style={{ marginTop: 8, fontSize: 11, color: "#58a6ff" }}>✓ wybrany</div>}
+              </div>
+            ))}
+            <button className="card-surface" style={{ border: "1px dashed #30363d", cursor: "pointer", fontSize: 13, color: "#58a6ff" }}
+              onClick={() => setDecks(ds => [...ds, { id: uid(), name: "Nowy zestaw", color: "#58a6ff", cards: [] }])}>
+              + Nowy zestaw
+            </button>
+          </div>
+
+          <div className="card-surface" style={{ marginBottom: 16 }}>
+            <div style={{ fontSize: 13, fontWeight: 600, marginBottom: 10, color: "#8b949e" }}>FILTRUJ PRZEZ TAGI</div>
+            <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
+              {allTags.map(tag => (
+                <button key={tag} onClick={() => setSelectedTags(s => s.includes(tag) ? s.filter(x=>x!==tag) : [...s, tag])}
+                  style={{ padding: "3px 10px", borderRadius: 12, fontSize: 11, border: "1px solid", cursor: "pointer", margin: "2px",
+                    background: selectedTags.includes(tag) ? "#58a6ff20" : "transparent",
+                    borderColor: selectedTags.includes(tag) ? "#58a6ff" : "#30363d",
+                    color: selectedTags.includes(tag) ? "#58a6ff" : "#8b949e" }}>
+                  {tag}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: 12, alignItems: "center" }}>
+            <button className="btn btn-primary" onClick={startStudy}>
+              ▶ {selectedDecks.length > 1 ? `Miksuj ${selectedDecks.length} zestawy` : "Ucz się"}
+            </button>
+            <label style={{ fontSize: 13, color: "#8b949e", display: "flex", gap: 6, alignItems: "center", cursor: "pointer" }}>
+              <input type="checkbox" checked={mixMode} onChange={e => setMixMode(e.target.checked)} />
+              Tryb miksowania
+            </label>
+          </div>
+        </div>
+      );
+    }
+
+    // ─── Study View (SRS) ─────────────────────────────────────────────────────────
+    function StudyView({ config, decks, updateCard, onExit }) {
+      const [queue, setQueue] = useState(() => [...config.cards]);
+      const [current, setCurrent] = useState(0);
+      const [flipped, setFlipped] = useState(false);
+      const [done, setDone] = useState(false);
+      const [stats, setStats] = useState({ again: 0, hard: 0, good: 0, easy: 0 });
+
+      const card = queue[current];
+
+      function answer(quality) {
+        const labels = ["again","hard","good","easy"];
+        setStats(s => ({ ...s, [labels[quality]]: s[labels[quality]] + 1 }));
+        const updated = updateSRS(card, quality);
+        updateCard(card.deckId, updated);
+        const newQ = quality === 0
+          ? [...queue.slice(0, current+1), { ...updated }, ...queue.slice(current+1)]
+          : queue;
+        if (current + 1 >= newQ.length || (quality !== 0 && current + 1 >= queue.length)) {
+          setDone(true);
+        } else {
+          setCurrent(c => c + 1);
+          setFlipped(false);
+        }
+      }
+
+      if (done) return (
+        <div style={{ textAlign: "center", paddingTop: 60 }}>
+          <div style={{ fontSize: 48, marginBottom: 16 }}>✅</div>
+          <h2 style={{ fontSize: 22, marginBottom: 8, fontFamily: "'IBM Plex Sans'" }}>Sesja ukończona!</h2>
+          <p style={{ color: "#8b949e", marginBottom: 24 }}>Powtórzono {queue.length} fiszek</p>
+          <div style={{ display: "flex", gap: 12, justifyContent: "center", marginBottom: 24 }}>
+            {[["Znowu", "#f85149", stats.again], ["Trudna", "#d29922", stats.hard], ["Dobra", "#58a6ff", stats.good], ["Łatwa", "#3fb950", stats.easy]].map(([l, c, n]) => (
+              <div key={l} style={{ textAlign: "center" }}>
+                <div style={{ fontSize: 22, fontWeight: 700, color: c }}>{n}</div>
+                <div style={{ fontSize: 11, color: "#8b949e" }}>{l}</div>
+              </div>
+            ))}
+          </div>
+          <button className="btn btn-primary" onClick={onExit}>Wróć do zestawów</button>
+        </div>
+      );
+
+      if (!card) return <div><button onClick={onExit} className="btn">← Wróć</button></div>;
+
+      const deck = decks.find(d => d.id === card.deckId);
+      const progress = Math.round((current / queue.length) * 100);
+
+      return (
+        <div style={{ maxWidth: 640, margin: "0 auto" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 16 }}>
+            <button className="btn" onClick={onExit}>← Wróć</button>
+            <span style={{ fontSize: 12, color: "#8b949e" }}>{current + 1} / {queue.length}</span>
+            <span style={{ fontSize: 11, color: deck?.color || "#58a6ff" }}>{deck?.name}</span>
+          </div>
+
+          <div style={{ height: 4, background: "#21262d", borderRadius: 2, marginBottom: 24, overflow: "hidden" }}>
+            <div style={{ height: "100%", width: `${progress}%`, background: "#58a6ff", borderRadius: 2, transition: "width 0.3s" }} />
+          </div>
+
+          <div onClick={() => !flipped && setFlipped(true)}
+            style={{ minHeight: 220, background: "#161b22", border: "1px solid #30363d", borderRadius: 12, padding: 32, marginBottom: 20, cursor: flipped ? "default" : "pointer", position: "relative", overflow: "hidden" }}>
+            {!flipped && <div style={{ position: "absolute", bottom: 12, right: 16, fontSize: 11, color: "#8b949e" }}>kliknij aby odkryć →</div>}
+            <div style={{ fontSize: 11, color: "#8b949e", marginBottom: 12, textTransform: "uppercase", letterSpacing: 1 }}>
+              {flipped ? "Odpowiedź" : "Pytanie"}
+            </div>
+            <MathContent text={flipped ? card.back : card.front} style={{ fontSize: 15, lineHeight: 1.7 }} />
+            {flipped && card.tags && (
+              <div style={{ marginTop: 16 }}>
+                {card.tags.map(t => <span key={t} className="tag">{t}</span>)}
+              </div>
+            )}
+          </div>
+
+          {flipped ? (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 8 }}>
+              {[["Znowu", "#f85149", 0], ["Trudna", "#d29922", 1], ["Dobra", "#58a6ff", 2], ["Łatwa", "#3fb950", 3]].map(([l, c, q]) => (
+                <button key={l} onClick={() => answer(q)} style={{
+                  padding: "10px 4px", borderRadius: 6, border: `1px solid ${c}40`, background: `${c}15`,
+                  color: c, fontFamily: "'IBM Plex Mono'", fontSize: 12, fontWeight: 600, cursor: "pointer", transition: "all 0.1s"
+                }}>{l}</button>
+              ))}
+            </div>
+          ) : (
+            <button className="btn btn-primary" style={{ width: "100%" }} onClick={() => setFlipped(true)}>
+              Pokaż odpowiedź
+            </button>
+          )}
+        </div>
+      );
+    }
+
+    // ─── Editor View ──────────────────────────────────────────────────────────────
+    function EditorView({ decks, setDecks, saveCard, deleteCard }) {
+      const [activeDeck, setActiveDeck] = useState(decks[0]?.id || null);
+      const [editCard, setEditCard] = useState(null);
+      const [form, setForm] = useState({ front: "", back: "", tags: "" });
+      const [preview, setPreview] = useState(false);
+      const [occlusionCard, setOcclusionCard] = useState(null);
+
+      const deck = decks.find(d => d.id === activeDeck);
+
+      function openCard(card) {
+        setEditCard(card);
+        setForm({ front: card.front, back: card.back, tags: card.tags.join(" ") });
+      }
+
+      function newCard() {
+        setEditCard({});
+        setForm({ front: "", back: "", tags: "" });
+      }
+
+      function submitCard() {
+        const card = { ...(editCard || {}), front: form.front, back: form.back, tags: form.tags.split(/\s+/).filter(t => t.startsWith("#")) };
+        saveCard(activeDeck, card);
+        setEditCard(null);
+      }
+
+      return (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr", gap: 20 }}>
+          <div>
+            <div style={{ fontSize: 11, color: "#8b949e", marginBottom: 8, textTransform: "uppercase", letterSpacing: 1 }}>Zestawy</div>
+            <div style={{ display: "flex", gap: 8, overflowX: "auto", paddingBottom: "8px" }}>
+              {decks.map(d => (
+                <button key={d.id} onClick={() => { setActiveDeck(d.id); setEditCard(null); }}
+                  style={{ padding: "8px 12px", borderRadius: 6, cursor: "pointer", fontSize: 13, whiteSpace: "nowrap",
+                    background: activeDeck === d.id ? "#21262d" : "transparent",
+                    borderBottom: activeDeck === d.id ? `3px solid ${d.color}` : "3px solid transparent",
+                    color: activeDeck === d.id ? "#e6edf3" : "#8b949e" }}>
+                  {d.name} ({d.cards.length})
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div>
+            {!editCard ? (
+              <>
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16 }}>
+                  <h3 style={{ fontSize: 16, fontWeight: 600, fontFamily: "'IBM Plex Sans'" }}>{deck?.name}</h3>
+                  <button className="btn btn-primary" onClick={newCard}>+ Nowa fiszka</button>
+                </div>
+                <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
+                  {deck?.cards.map(card => (
+                    <div key={card.id} class="card-surface" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", background: "#161b22", border: "1px solid #30363d", padding: "16px", borderRadius: "8px" }}>
+                      <div style={{ flex: 1, overflow: "hidden" }}>
+                        <div style={{ fontSize: 13, fontWeight: 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{card.front.replace(/\$\$/g, "").slice(0, 40)}</div>
+                        <div>{card.tags.map(t => <span key={t} className="tag">{t}</span>)}</div>
+                      </div>
+                      <div style={{ display: "flex", gap: 8 }}>
+                        <button className="btn" style={{ fontSize: 12, padding: "4px 10px" }} onClick={() => setOcclusionCard(card)}>🖼</button>
+                        <button className="btn" style={{ fontSize: 12, padding: "4px 10px" }} onClick={() => openCard(card)}>Edytuj</button>
+                        <button className="btn btn-danger" style={{ fontSize: 12, padding: "4px 10px" }} onClick={() => deleteCard(activeDeck, card.id)}>✕</button>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            ) : (
+              <div className="card-surface">
+                <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 16 }}>
+                  <h3 style={{ fontSize: 15, fontWeight: 600 }}>{editCard.id ? "Edytuj fiszkę" : "Nowa fiszka"}</h3>
+                  <button className="btn" onClick={() => setEditCard(null)}>Anuluj</button>
+                </div>
+
+                <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+                  <div>
+                    <label style={{ fontSize: 12, color: "#8b949e", display: "block", marginBottom: 6 }}>PYTANIE (obsługuje $$LaTeX$$)</label>
+                    <textarea value={form.front} onChange={e => setForm({ ...form, front: e.target.value })} rows={4} placeholder="np. Wzór na moment bezwładności..." />
+                  </div>
+                  <div>
+                    <label style={{ fontSize: 12, color: "#8b949e", display: "block", marginBottom: 6 }}>ODPOWIEDŹ</label>
+                    <textarea value={form.back} onChange={e => setForm({ ...form, back: e.target.value })} rows={4} placeholder="np. $$I = \int r^2 dm$$" />
+                  </div>
+                </div>
+
+                <div style={{ marginTop: 12 }}>
+                  <label style={{ fontSize: 12, color: "#8b949e", display: "block", marginBottom: 6 }}>TAGI (oddzielone spacją, np. #wzory #termodynamika)</label>
+                  <input type="text" value={form.tags} onChange={e => setForm({ ...form, tags: e.target.value })} placeholder="#wzory #teoria" />
+                </div>
+
+                <button className="btn btn-primary" style={{ marginTop: 16, width: "100%" }} onClick={submitCard}>Zapisz fiszkę</button>
+              </div>
+            )}
+
+            {occlusionCard && (
+              <OcclusionEditor card={occlusionCard} onClose={() => setOcclusionCard(null)} />
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // ─── Image Occlusion ──────────────────────────────────────────────────────────
+    function OcclusionEditor({ card, onClose }) {
+      const canvasRef = useRef(null);
+      const [rects, setRects] = useState(card.occlusions || []);
+      const [drawing, setDrawing] = useState(false);
+      const [startPt, setStartPt] = useState(null);
+      const [imgSrc, setImgSrc] = useState(card.occlusionImage || null);
+      const [studyMode, setStudyMode] = useState(false);
+      const [revealed, setRevealed] = useState([]);
+
+      useEffect(() => {
+        if (!imgSrc || !canvasRef.current) return;
+        const canvas = canvasRef.current;
+        const ctx = canvas.getContext("2d");
+        const img = new window.Image();
+        img.onload = () => {
+          canvas.width = img.width; canvas.height = img.height;
+          ctx.drawImage(img, 0, 0);
+          drawRects(ctx, rects, studyMode, revealed);
+        };
+        img.src = imgSrc;
+      }, [imgSrc, rects, studyMode, revealed]);
+
+      function drawRects(ctx, rects, study, revealed) {
+        rects.forEach((r, i) => {
+          if (study && revealed.includes(i)) {
+            ctx.strokeStyle = "#3fb950"; ctx.lineWidth = 2;
+            ctx.strokeRect(r.x, r.y, r.w, r.h);
+          } else {
+            ctx.fillStyle = study ? "#58a6ff" : "#d2992280";
+            ctx.fillRect(r.x, r.y, r.w, r.h);
+            ctx.strokeStyle = study ? "#79c0ff" : "#d29922";
+            ctx.lineWidth = 2;
+            ctx.strokeRect(r.x, r.y, r.w, r.h);
+          }
+        });
+      }
+
+      function getPos(e) {
+        const c = canvasRef.current;
+        const rect = c.getBoundingClientRect();
+        return { x: (e.clientX - rect.left) * (c.width / rect.width), y: (e.clientY - rect.top) * (c.height / rect.height) };
+      }
+
+      function onMouseDown(e) {
+        if (studyMode) {
+          const pos = getPos(e);
+          rects.forEach((r, i) => {
+            if (pos.x >= r.x && pos.x <= r.x + r.w && pos.y >= r.y && pos.y <= r.y + r.h)
+              setRevealed(rv => rv.includes(i) ? rv : [...rv, i]);
+          });
+          return;
+        }
+        setDrawing(true);
+        setStartPt(getPos(e));
+      }
+
+      function onMouseUp(e) {
+        if (!drawing || !startPt) return;
+        const pos = getPos(e);
+        const r = { x: Math.min(startPt.x, pos.x), y: Math.min(startPt.y, pos.y), w: Math.abs(pos.x - startPt.x), h: Math.abs(pos.y - startPt.y) };
+        if (r.w > 10 && r.h > 10) setRects(rs => [...rs, r]);
+        setDrawing(false); setStartPt(null);
+      }
+
+      return (
+        <div style={{ position: "fixed", inset: 0, background: "#0d1117f0", zIndex: 100, display: "flex", flexDirection: "column", alignItems: "center", padding: 10, overflowY: "auto" }}>
+          <div style={{ width: "100%", maxWidth: 800 }}>
+            <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 12 }}>
+              <h4 style={{ color: "#e6edf3", fontSize: 14 }}>Occlusion — {card.front.slice(0, 20)}</h4>
+              <button className="btn" onClick={onClose}>✕</button>
+            </div>
+
+            <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
+              {!imgSrc && (
+                <label className="btn btn-primary" style={{ cursor: "pointer" }}>
+                  📁 Wgraj obraz
+                  <input type="file" accept="image/*" style={{ display: "none" }} onChange={e => {
+                    const f = e.target.files[0]; if (!f) return;
+                    const r = new FileReader(); r.onload = ev => setImgSrc(ev.target.result); r.readAsDataURL(f);
+                  }} />
+                </label>
+              )}
+              {imgSrc && <>
+                <button className="btn" onClick={() => { setStudyMode(false); setRevealed([]); }}>✏ Rysuj</button>
+                <button className="btn" onClick={() => { setStudyMode(true); setRevealed([]); }}>▶ Nauka</button>
+                <button className="btn btn-danger" onClick={() => setRects([])}>✕</button>
+              </>}
+            </div>
+
+            {imgSrc
+              ? <canvas ref={canvasRef} onMouseDown={onMouseDown} onMouseUp={onMouseUp} style={{ width: "100%", borderRadius: 8, border: "1px solid #30363d" }} />
+              : <div style={{ height: 150, border: "1px dashed #30363d", borderRadius: 8, display: "flex", alignItems: "center", justifyContent: "center", color: "#8b949e", fontSize: 12 }}>Dodaj schemat</div>
+            }
+          </div>
+        </div>
+      );
+    }
+
+    // ─── Admin View ──────────────────────────────────────────────────────────────
+    function AdminView({ decks, setDecks, sliders, setSliders }) {
+      const [pasteText, setPasteText] = useState("");
+      const [jsonText, setJsonText] = useState("");
+      const [activeTab, setActiveTab] = useState("paste");
+
+      function parsePaste() {
+        const lines = pasteText.trim().split("\n").filter(l => l.trim());
+        const parsed = lines.map(line => {
+          const parts = line.split("|").map(s => s.trim());
+          if (parts.length < 5) return null;
+          const [name, value, unit, min, max] = parts;
+          return { id: uid(), name, value: parseFloat(value), unit, min: parseFloat(min), max: parseFloat(max), tags: [] };
+        }).filter(Boolean);
+        if (parsed.length > 0) {
+          setSliders(s => [...s, ...parsed]);
+          setPasteText("");
+          alert(`Wgrano ${parsed.length} zmiennych!`);
+        } else {
+          alert("Format błędu. Użyj: Nazwa | Wartość | Jednostka | Min | Max");
+        }
+      }
+
+      function exportJSON() {
+        const data = JSON.stringify({ decks, sliders }, null, 2);
+        const blob = new Blob([data], { type: "application/json" });
+        const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+        a.download = "inzyniercards.json"; a.click();
+      }
+
+      function importJSON() {
+        try {
+          const parsed = JSON.parse(jsonText);
+          if (parsed.decks) setDecks(parsed.decks);
+          if (parsed.sliders) setSliders(parsed.sliders);
+          setJsonText(""); alert("Import udany!");
+        } catch { alert("Błąd JSON"); }
+      }
+
+      return (
+        <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+          <div style={{ display: "flex", gap: 8 }}>
+            <button className={`btn${activeTab==="paste"?" btn-primary":""}`} onClick={() => setActiveTab("paste")}>Smart Paste</button>
+            <button className={`btn${activeTab==="json"?" btn-primary":""}`} onClick={() => setActiveTab("json")}>Kopia (JSON)</button>
+          </div>
+
+          {activeTab === "paste" && (
+            <div className="card-surface flex flex-col gap-2">
+              <h3 style={{ fontSize: 14, fontWeight: 600 }}>Szybkie Wgrywanie (Suwaki)</h3>
+              <textarea value={pasteText} onChange={e => setPasteText(e.target.value)} rows={5} placeholder="Nazwa | Wartość | Jednostka | Min | Max" />
+              <button className="btn btn-primary" style={{ marginTop: 8 }} onClick={parsePaste}>Parsuj i dodaj</button>
+            </div>
+          )}
+
+          {activeTab === "json" && (
+            <div style={{ display: "flex", flexDirection: "column", gap: 16 }}>
+              <div className="card-surface">
+                <button className="btn btn-primary" style={{ width: "100%" }} onClick={exportJSON}>Pobierz kopię zapasową</button>
+              </div>
+              <div className="card-surface flex flex-col gap-2">
+                <textarea value={jsonText} onChange={e => setJsonText(e.target.value)} rows={4} placeholder="Wklej zawartość pliku JSON..." />
+                <button className="btn btn-primary" style={{ width: "100%", marginTop: 8 }} onClick={importJSON}>Wgraj kopię</button>
+              </div>
+            </div>
+          )}
+        </div>
+      );
+    }
+
+    // ─── Slider Mode View ─────────────────────────────────────────────────────────
+    function SliderModeView({ sliders }) {
+      const [idx, setIdx] = useState(0);
+      const [val, setVal] = useState(null);
+      const [revealed, setRevealed] = useState(false);
+      const [score, setScore] = useState(null);
+      const [filter, setFilter] = useState("");
+
+      const filtered = sliders.filter(s => s.name.toLowerCase().includes(filter.toLowerCase()));
+      const item = filtered[idx];
+
+      useEffect(() => {
+        if (item) setVal((item.min + item.max) / 2);
+        setRevealed(false); setScore(null);
+      }, [idx, item?.id]);
+
+      function calcScore(guess, correct) {
+        const ratio = Math.max(guess, correct) / Math.max(Math.min(guess, correct), 1e-10);
+        if (ratio <= 1.05) return 100;
+        if (ratio <= 1.2) return 80;
+        if (ratio <= 1.5) return 60;
+        if (ratio <= 2) return 40;
+        return 0;
+      }
+
+      function reveal() {
+        if (!item || val === null) return;
+        setScore(calcScore(val, item.value));
+        setRevealed(true);
+      }
+
+      if (!filtered.length) return <div style={{ textAlign: "center", color: "#8b949e" }}>Brak zmiennych pod tym filtrem.</div>;
+
+      return (
+        <div style={{ maxWidth: 640, margin: "0 auto" }}>
+          <input type="text" value={filter} onChange={e => { setFilter(e.target.value); setIdx(0); }} placeholder="Szukaj parametru..." style={{ marginBottom: 16 }} />
+
+          <div className="card-surface">
+            <div style={{ fontSize: 12, color: "#8b949e" }}>Zmienna {idx + 1}/{filtered.length}</div>
+            <div style={{ fontSize: 16, fontWeight: 600, margin: "8px 0 16px 0" }}>{item.name}</div>
+
+            <div style={{ marginBottom: 20 }}>
+              <div style={{ display: "flex", justifyContent: "space-between", marginBottom: 8, fontSize: 12 }}>
+                <span>{item.min} {item.unit}</span>
+                <span style={{ fontSize: 16, fontWeight: 700, color: "#58a6ff" }}>{val !== null ? val.toPrecision(3) : ""} {item.unit}</span>
+                <span>{item.max} {item.unit}</span>
+              </div>
+              <input type="range" min={item.min} max={item.max} step={(item.max - item.min) / 200} value={val ?? (item.min + item.max) / 2} disabled={revealed} onChange={e => setVal(parseFloat(e.target.value))} />
+            </div>
+
+            {revealed ? (
+              <div style={{ padding: 12, borderRadius: 6, background: "#21262d", border: "1px solid #30363d" }}>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+                  <span style={{ fontSize: 13 }}>Wartość: <strong style={{ color: "#3fb950" }}>{item.value} {item.unit}</strong></span>
+                  <span style={{ fontSize: 18, fontWeight: 700 }}>{score}%</span>
+                </div>
+                <button className="btn btn-primary" style={{ width: "100%", marginTop: 12 }} onClick={() => setIdx((idx + 1) % filtered.length)}>Następne →</button>
+              </div>
+            ) : (
+              <button className="btn btn-primary" style={{ width: "100%" }} onClick={reveal}>Sprawdź wynik</button>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    // Montowanie aplikacji React
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>
